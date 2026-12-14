@@ -1,0 +1,39 @@
+flick
+Copyright 2026 Levi Dan (https://github.com/Lxvi101)
+
+This product includes software developed by Levi Dan as part of flick
+(https://github.com/Lxvi101/flick), licensed under the Apache License,
+Version 2.0 (see LICENSE).
+
+ATTRIBUTION
+If you redistribute flick or a work derived from it, in source or binary
+form, you must keep this NOTICE file (or its text) with it, as required by
+section 4(d) of the Apache License 2.0, and credit the project, for example:
+
+    Built with flick by Levi Dan - https://github.com/Lxvi101/flick
+
+Videos you render with flick are yours; crediting flick in them is welcome
+but not required.
+
+THIRD-PARTY COMPONENTS INCLUDED IN THIS REPOSITORY AND IN FLICK BINARIES
+- MathJax 3.2.2 (assets/mathjax-flick.js; build recipe in tools/mathjax)
+  Copyright (c) The MathJax Consortium. Apache License 2.0.
+  https://github.com/mathjax/MathJax-src
+- Inter (assets/fonts/Inter.ttf)
+  Copyright 2020 The Inter Project Authors (https://github.com/rsms/inter).
+  SIL Open Font License 1.1, see assets/fonts/Inter-OFL.txt.
+- JetBrains Mono (assets/fonts/JetBrainsMono.ttf)
+  Copyright 2020 The JetBrains Mono Project Authors
+  (https://github.com/JetBrains/JetBrainsMono).
+  SIL Open Font License 1.1, see assets/fonts/JetBrainsMono-OFL.txt.
+- QuickJS (quickjs-ng, embedded via the rquickjs crate)
+  Copyright (c) 2017-2026 Fabrice Bellard, (c) 2017-2024 Charlie Gordon,
+  (c) 2023-2026 Ben Noordhuis and contributors. MIT License.
+- Rust crates listed in Cargo.lock, each under its own license (MIT,
+  Apache-2.0, Zlib, Unicode-3.0 or compatible permissive licenses).
+
+NOT INCLUDED (downloaded on first use of narration)
+- Kyutai Pocket TTS: the pocket-tts Python package and its model weights,
+  fetched by uv/pip and Hugging Face. They are subject to their own licenses
+  and terms: https://github.com/kyutai-labs/pocket-tts and
+  https://huggingface.co/kyutai/pocket-tts

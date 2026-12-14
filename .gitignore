@@ -1,0 +1,12 @@
+/target
+# render outputs (anywhere)
+*.mp4
+*.webm
+*.gif
+*.mov
+*.sheet.png
+*.frames.png
+# ...except the README media
+!docs/media/*
+# tools
+/tools/mathjax/node_modules

@@ -1,0 +1,12 @@
+{
+  "name": "flick-mathjax-bundle",
+  "private": true,
+  "description": "Builds assets/mathjax-flick.js (MathJax TeX -> SVG, bundled for flick's embedded QuickJS)",
+  "scripts": {
+    "build": "esbuild entry.mjs --bundle --minify --outfile=../../assets/mathjax-flick.js"
+  },
+  "dependencies": {
+    "esbuild": "0.24.0",
+    "mathjax-full": "3.2.2"
+  }
+}

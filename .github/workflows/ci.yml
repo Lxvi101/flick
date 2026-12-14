@@ -1,0 +1,45 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  test:
+    name: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust
+        shell: bash
+        run: rustup update stable --no-self-update && rustup default stable
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Build
+        run: cargo build --release --locked
+
+      - name: Check examples
+        shell: bash
+        run: |
+          for f in examples/*.js docs/media/cover.js; do
+            target/release/flick check "$f" --no-tts
+          done
+          target/release/flick frame examples/area.js -t 5 -r 640x360 --no-tts -o smoke.png
+          test -s smoke.png
+
+      - name: Render a video
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null
+          target/release/flick examples/bench.js --draft --no-sheet -o bench.mp4
+          test -s bench.mp4

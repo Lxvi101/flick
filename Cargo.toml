@@ -1,0 +1,34 @@
+[package]
+name = "flick"
+version = "0.1.0"
+edition = "2024"
+description = "Manim-style explainer videos for AI agents: synchronous JS scenes rendered to mp4 in about a second, with local narration"
+authors = ["Levi Dan (https://github.com/Lxvi101)"]
+license = "Apache-2.0"
+repository = "https://github.com/Lxvi101/flick"
+readme = "README.md"
+keywords = ["manim", "animation", "video", "explainer", "agents"]
+categories = ["command-line-utilities", "multimedia::video", "graphics"]
+
+[dependencies]
+rayon = "1.12.0"
+roxmltree = "0.21"
+rquickjs = "0.15.0"
+rustybuzz = "0.20.1"
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+svgtypes = "0.16"
+tiny-skia = "0.12.0"
+ttf-parser = "0.25.1"
+usvg = { version = "0.51.0", default-features = false }
+
+[profile.release]
+opt-level = 3
+debug = false
+incremental = true
+
+[profile.dist]
+inherits = "release"
+lto = "fat"
+codegen-units = 1
+incremental = false
