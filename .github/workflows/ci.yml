@@ -43,3 +43,41 @@ jobs:
           sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null
           target/release/flick examples/bench.js --draft --no-sheet -o bench.mp4
           test -s bench.mp4
+
+  # Runs the real one-line installers against the latest published release.
+  installers:
+    name: install (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: install.sh
+        if: runner.os != 'Windows'
+        run: |
+          mkdir -p ~/.claude
+          cat install.sh | sh
+          ~/.local/bin/flick --version
+          test -f ~/.claude/skills/flick/SKILL.md
+          cd "$RUNNER_TEMP"
+          ~/.local/bin/flick new s.js
+          ~/.local/bin/flick frame s.js -t 2 -o s.png --no-tts
+          test -s s.png
+
+      - name: install.ps1 (Windows PowerShell 5.1)
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          New-Item -ItemType Directory -Force "$HOME\.claude" | Out-Null
+          Get-Content install.ps1 -Raw | Invoke-Expression
+          $exe = "$env:LOCALAPPDATA\flick\bin\flick.exe"
+          & $exe --version
+          if (-not (Test-Path "$HOME\.claude\skills\flick\SKILL.md")) { throw "skill not installed" }
+          Set-Location $env:RUNNER_TEMP
+          & $exe new s.js
+          & $exe frame s.js -t 2 -o s.png --no-tts
+          if (-not (Test-Path s.png)) { throw "no frame" }
