@@ -1,6 +1,6 @@
 [package]
 name = "flick"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2024"
 description = "Manim-style explainer videos for AI agents: synchronous JS scenes rendered to mp4 in about a second, with local narration"
 authors = ["Levi Dan (https://github.com/Lxvi101)"]

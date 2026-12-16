@@ -87,7 +87,20 @@ fn worker_command() -> Result<Vec<String>, String> {
     }
     let ok = |c: &str, args: &[&str]| Command::new(c).args(args).stdout(Stdio::null()).stderr(Stdio::null()).status().map(|s| s.success()).unwrap_or(false);
     if ok("uv", &["--version"]) {
-        return Ok(vec!["uv".into(), "run".into(), "--no-project".into(), "--quiet".into(), "--with".into(), PACKAGE.into(), "python".into(), script]);
+        // pocket-tts 4.0.1 specifies `tokenizers>=0.21` and calls `Tokenizer.get_vocab_size()`,
+        // which was removed in tokenizers 1.0.0. Pin `<1` until pocket-tts supports 1.x.
+        return Ok(vec![
+            "uv".into(),
+            "run".into(),
+            "--no-project".into(),
+            "--quiet".into(),
+            "--with".into(),
+            PACKAGE.into(),
+            "--with".into(),
+            "tokenizers<1".into(),
+            "python".into(),
+            script,
+        ]);
     }
     for py in ["python3", "python"] {
         if ok(py, &["-c", "import pocket_tts"]) {
