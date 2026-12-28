@@ -267,10 +267,13 @@ pub fn svg_file_json(src: &str, base: &std::path::Path) -> Result<String, String
     let text = if src.trim_start().starts_with('<') {
         src.to_string()
     } else {
-        let p = base.join(src);
+        let p = crate::sandbox::resolve(base, src)?;
         std::fs::read_to_string(&p).map_err(|e| format!("cannot read SVG {}: {e}", p.display()))?
     };
-    let tree = usvg::Tree::from_str(&text, &usvg::Options::default(), &usvg::Resolvers::default()).map_err(|e| format!("invalid SVG: {e}"))?;
+    // <image> nodes are not drawn, so never open the files they point at
+    let mut resolvers = usvg::Resolvers::default();
+    resolvers.image_href.resolve_string = Box::new(|_, _, _| None);
+    let tree = usvg::Tree::from_str(&text, &usvg::Options::default(), &resolvers).map_err(|e| format!("invalid SVG: {e}"))?;
     let size = tree.size();
     let mut s = String::new();
     let _ = write!(s, "{{\"w\":{:.4},\"h\":{:.4},\"g\":[", size.width(), size.height());

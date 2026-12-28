@@ -2,7 +2,7 @@
 //! JSON. Host functions give the script fonts, MathJax, SVG import, files and
 //! speech.
 
-use crate::{cache, svgio, text, tts};
+use crate::{cache, sandbox, svgio, text, tts};
 use rquickjs::{CatchResultExt, CaughtError, Context, Ctx, Exception, Function, Runtime, context::EvalOptions};
 use std::cell::RefCell;
 use std::path::PathBuf;
@@ -45,6 +45,9 @@ fn throw(ctx: &Ctx<'_>, msg: impl AsRef<str>) -> rquickjs::Error {
 pub fn run_scene(script: &str, cfg_json: &str, state: Rc<RefCell<HostState>>) -> Result<(String, Vec<f32>), ScriptError> {
     let rt = Runtime::new().map_err(|e| ScriptError { message: e.to_string(), stack: String::new() })?;
     rt.set_max_stack_size(64 * 1024 * 1024);
+    if let Some(mb) = std::env::var("FLICK_SCRIPT_MEMORY_MB").ok().and_then(|s| s.parse::<usize>().ok()) {
+        rt.set_memory_limit(mb * 1024 * 1024);
+    }
     let start = Instant::now();
     let timeout = std::env::var("FLICK_SCRIPT_TIMEOUT").ok().and_then(|s| s.parse::<u64>().ok()).unwrap_or(120);
     rt.set_interrupt_handler(Some(Box::new(move || start.elapsed().as_secs() > timeout)));
@@ -104,21 +107,21 @@ pub fn run_scene(script: &str, cfg_json: &str, state: Rc<RefCell<HostState>>) ->
             g.set(
                 "__host_read",
                 Function::new(ctx.clone(), move |ctx: Ctx<'_>, p: String| -> rquickjs::Result<String> {
-                    let path = st.borrow().base_dir.join(&p);
+                    let path = sandbox::resolve(&st.borrow().base_dir, &p).map_err(|e| throw(&ctx, format!("readFile: {e}")))?;
                     std::fs::read_to_string(&path).map_err(|e| throw(&ctx, format!("readFile({p}): {e}")))
                 })?,
             )?;
             let st = state.clone();
             g.set(
                 "__host_exists",
-                Function::new(ctx.clone(), move |p: String| -> bool { st.borrow().base_dir.join(&p).exists() })?,
+                Function::new(ctx.clone(), move |p: String| -> bool { sandbox::resolve(&st.borrow().base_dir, &p).is_ok_and(|p| p.exists()) })?,
             )?;
             let st = state.clone();
             g.set(
                 "__host_audio",
                 Function::new(ctx.clone(), move |ctx: Ctx<'_>, p: String| -> rquickjs::Result<String> {
                     // user-supplied sound file -> {path, dur}
-                    let path = st.borrow().base_dir.join(&p);
+                    let path = sandbox::resolve(&st.borrow().base_dir, &p).map_err(|e| throw(&ctx, format!("sound: {e}")))?;
                     if !path.exists() {
                         return Err(throw(&ctx, format!("sound(\"{p}\"): file not found ({})", path.display())));
                     }

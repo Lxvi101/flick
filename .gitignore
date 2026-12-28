@@ -9,4 +9,5 @@
 # ...except the README media
 !docs/media/*
 # tools
+__pycache__
 /tools/mathjax/node_modules

@@ -11,6 +11,8 @@ use std::sync::{Arc, Mutex};
 
 static WORKER: &str = include_str!("../assets/tts_worker.py");
 pub const PACKAGE: &str = "pocket-tts==4.0.1";
+/// pocket-tts 4.0.1 allows tokenizers 1.x but does not work with it.
+const TOKENIZERS: &str = "tokenizers<1";
 /// Warm, clearly articulated audiobook narrator (LibriVox) — picked for
 /// explainers after an intelligibility (Whisper WER) and noise-floor check.
 pub const DEFAULT_VOICE: &str = "peter_yearsley";
@@ -87,7 +89,7 @@ fn worker_command() -> Result<Vec<String>, String> {
     }
     let ok = |c: &str, args: &[&str]| Command::new(c).args(args).stdout(Stdio::null()).stderr(Stdio::null()).status().map(|s| s.success()).unwrap_or(false);
     if ok("uv", &["--version"]) {
-        return Ok(vec!["uv".into(), "run".into(), "--no-project".into(), "--quiet".into(), "--with".into(), PACKAGE.into(), "python".into(), script]);
+        return Ok(vec!["uv".into(), "run".into(), "--no-project".into(), "--quiet".into(), "--with".into(), PACKAGE.into(), "--with".into(), TOKENIZERS.into(), "python".into(), script]);
     }
     for py in ["python3", "python"] {
         if ok(py, &["-c", "import pocket_tts"]) {
@@ -95,7 +97,7 @@ fn worker_command() -> Result<Vec<String>, String> {
         }
     }
     Err("narration needs Kyutai Pocket TTS: install uv (https://docs.astral.sh/uv/) and flick will set it up \
-         automatically, or `pip install pocket-tts`. (Or set FLICK_TTS_CMD.)"
+         automatically, or `pip install pocket-tts \"tokenizers<1\"`. (Or set FLICK_TTS_CMD.)"
         .into())
 }
 
@@ -105,6 +107,12 @@ pub fn synthesize(reqs: &[Request], quiet: bool) -> Result<(), String> {
     let todo: VecDeque<Request> = reqs.iter().filter(|r| seen.insert(r.path.clone()) && !r.path.exists()).cloned().collect();
     if todo.is_empty() {
         return Ok(());
+    }
+    // Pocket TTS also takes a file path or URL as the voice
+    if crate::sandbox::on() {
+        if let Some(r) = todo.iter().find(|r| !VOICES.iter().any(|(v, _)| *v == r.voice)) {
+            return Err(format!("unknown voice \"{}\" (see `flick voices`)", r.voice));
+        }
     }
     let cmd = worker_command()?;
     let total = todo.len();

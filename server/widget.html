@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+  :root { color-scheme: light dark; --text: #171717; --soft: #6b6b6b; --line: #0000001f; --fill: #0000000d; --accent: #2563eb; --bad: #c62828 }
+  :root[data-theme=dark] { color-scheme: dark; --text: #f3f3f3; --soft: #a6a6a6; --line: #ffffff26; --fill: #ffffff14; --accent: #6ea0ff; --bad: #ff8a80 }
+  * { box-sizing: border-box }
+  body { margin: 0; font: 14px/1.45 system-ui, sans-serif; color: var(--text); background: transparent }
+  main { padding: 12px }
+  .stage { position: relative; background: #000; border-radius: 10px; overflow: hidden; display: grid; place-items: center }
+  .stage img, .stage video { display: block; width: 100%; max-height: 480px; object-fit: contain }
+  .wait { width: 100%; aspect-ratio: 16/9; max-height: 260px; display: grid; place-content: center; gap: 12px; justify-items: center; color: #fff; padding: 16px; text-align: center }
+  .wait b { font-size: 15px; font-weight: 600 }
+  .bar { width: min(240px, 60vw); height: 4px; border-radius: 2px; background: #ffffff30; overflow: hidden }
+  .bar i { display: block; height: 100%; background: #fff; border-radius: 2px; transition: width .4s }
+  .bar.busy i { width: 30%; animation: slide 1.4s ease-in-out infinite }
+  @keyframes slide { from { transform: translateX(-110%) } to { transform: translateX(440%) } }
+  @media (prefers-reduced-motion: reduce) { .bar.busy i { animation: none; width: 100%; opacity: .5 } }
+  footer { display: flex; align-items: center; gap: 8px; margin-top: 10px; flex-wrap: wrap }
+  .name { flex: 1 1 140px; min-width: 0 }
+  .name b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+  .name span { color: var(--soft); font-size: 12px; font-variant-numeric: tabular-nums }
+  button { font: inherit; font-weight: 550; min-height: 34px; padding: 0 14px; border-radius: 17px; border: 1px solid var(--line); background: transparent; color: inherit; cursor: pointer }
+  button:hover { background: var(--fill) }
+  button.main { background: var(--text); color: Canvas; border-color: transparent }
+  button:disabled { opacity: .5; cursor: default }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
+  pre { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font: 12px/1.5 ui-monospace, monospace; color: var(--bad); max-height: 220px; overflow: auto }
+</style>
+<main id="app" aria-live="polite"></main>
+<script>
+// Speaks the MCP Apps bridge (JSON-RPC over postMessage), so it works in ChatGPT and other hosts.
+const app = document.getElementById("app"), waiting = new Map();
+let nextId = 1, data = null, timer = 0, misses = 0;
+
+const post = (m) => parent.postMessage({ jsonrpc: "2.0", ...m }, "*");
+const request = (method, params) => new Promise((resolve, reject) => {
+  const id = nextId++;
+  waiting.set(id, { resolve, reject });
+  post({ id, method, params });
+});
+const call = async (name, args) => {
+  const r = await request("tools/call", { name, arguments: args });
+  if (r.isError) throw new Error(r.content?.[0]?.text || "Something went wrong");
+  return r.structuredContent;
+};
+const openLink = (url) => request("ui/open-link", { url }).catch(() => window.openai?.openExternal?.({ href: url }));
+
+addEventListener("message", (e) => {
+  if (e.source !== parent || e.data?.jsonrpc !== "2.0") return;
+  const m = e.data;
+  if (m.id !== undefined && !m.method) {
+    const w = waiting.get(m.id);
+    waiting.delete(m.id);
+    if (w) m.error ? w.reject(new Error(m.error.message)) : w.resolve(m.result);
+  } else if (m.method === "ui/notifications/tool-result") show(m.params);
+  else if (m.method === "ui/notifications/tool-cancelled") message("Stopped.");
+  else if (m.method === "ui/notifications/host-context-changed") theme(m.params);
+  else if (m.id !== undefined) post({ id: m.id, result: {} }); // ping, teardown
+});
+
+function theme(c) { if (c?.theme) document.documentElement.dataset.theme = c.theme; }
+
+function el(tag, props = {}, ...kids) {
+  const n = Object.assign(document.createElement(tag), props);
+  n.append(...kids.filter(Boolean));
+  return n;
+}
+const clock = (s) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, "0")}`;
+const footer = (title, sub, ...buttons) => el("footer", {}, el("div", { className: "name" }, el("b", { textContent: title }), el("span", { textContent: sub })), ...buttons);
+const message = (text) => app.replaceChildren(el("pre", { textContent: text }));
+
+function button(text, run, main) {
+  const b = el("button", { textContent: text, className: main ? "main" : "" });
+  b.onclick = async () => {
+    b.disabled = true;
+    try { await run(); } catch (e) { b.textContent = "Try again"; b.title = e.message; }
+    b.disabled = false;
+  };
+  return b;
+}
+
+function show(r) {
+  if (r?.isError) return message(r.content?.[0]?.text || "Something went wrong");
+  if (r?.structuredContent) update(r.structuredContent);
+}
+
+function update(d) {
+  clearTimeout(timer);
+  data = d;
+  if (d.kind === "preview") {
+    app.replaceChildren(
+      el("div", { className: "stage" }, el("img", { src: d.image_url, alt: `Storyboard of ${d.title}` })),
+      footer(d.title, `${clock(d.seconds)} · ${d.steps} steps`, button("Enlarge", () => openLink(d.image_url))));
+  } else if (d.status === "done") {
+    app.replaceChildren(
+      el("div", { className: "stage" }, el("video", { src: d.video_url, controls: true, playsInline: true, preload: "metadata" })),
+      footer(d.title, clock(d.seconds), button("Open", () => openLink(d.video_url)), button("Download", () => openLink(d.video_url + "?download=1"), true)));
+  } else if (d.status === "queued" || d.status === "running") {
+    const drawing = d.percent > 0;
+    const text = d.status === "queued" ? (d.ahead ? `Waiting for ${d.ahead} other render${d.ahead > 1 ? "s" : ""}` : "Starting") : drawing ? `Rendering ${d.percent}%` : d.detail;
+    const bar = el("div", { className: drawing ? "bar" : "bar busy" }, el("i"));
+    if (drawing) bar.firstChild.style.width = d.percent + "%";
+    app.replaceChildren(
+      el("div", { className: "stage" }, el("div", { className: "wait" }, el("b", { textContent: text }), bar)),
+      footer(d.title, clock(d.seconds), button("Cancel", async () => update(await call("cancel_render", { render_id: d.render_id })))));
+    timer = setTimeout(poll, 2000);
+  } else message(d.status === "cancelled" ? "Render cancelled." : d.detail || "The render failed.");
+}
+
+async function poll() {
+  try {
+    const d = await call("get_render", { render_id: data.render_id });
+    misses = 0;
+    update(d);
+  } catch (e) { // keep trying through a redeploy, more slowly each time
+    if (++misses > 20) return message("Lost contact with the server. Ask for the render again to see its state.");
+    timer = setTimeout(poll, Math.min(2000 * misses, 15000));
+  }
+}
+
+new ResizeObserver(() => post({ method: "ui/notifications/size-changed", params: { width: innerWidth, height: Math.ceil(app.getBoundingClientRect().height) } })).observe(app);
+request("ui/initialize", { protocolVersion: "2026-01-26", appInfo: { name: "flick player", version: "1.0.0" }, appCapabilities: {} })
+  .then((r) => { theme(r.hostContext); post({ method: "ui/notifications/initialized", params: {} }); });
+if (window.openai?.toolOutput) update(window.openai.toolOutput); // reopened chats
+</script>
+</html>

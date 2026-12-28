@@ -8,6 +8,7 @@ mod geom;
 mod ir;
 mod js;
 mod render;
+mod sandbox;
 mod svgio;
 mod text;
 mod tts;
@@ -507,6 +508,7 @@ fn run(o: &Opts) -> Result<(), String> {
     ir.fill_paths(&sr.paths);
     let prep = render::prepare(&ir);
     let stem = path.with_extension("");
+    let scene_dir = path.parent().filter(|p| !p.as_os_str().is_empty()).unwrap_or(Path::new(".")).to_path_buf();
     let aspect = ir.w as f64 / ir.h as f64;
 
     // keyframes = end of every play: (time to render, time to show, label).
@@ -593,7 +595,10 @@ fn run(o: &Opts) -> Result<(), String> {
                             let clips: Vec<(String, f64, f64, bool)> = ir
                                 .audio
                                 .iter()
-                                .filter(|c| Path::new(&c.path).exists())
+                                .filter(|c| {
+                                    let p = Path::new(&c.path);
+                                    p.exists() && (!sandbox::on() || sandbox::inside(&scene_dir, p) || sandbox::inside(&cache::dir().join("tts"), p))
+                                })
                                 .map(|c| (c.path.clone(), c.t - f0 as f64 / ir.fps, c.gain, c.kind == "voice"))
                                 .collect();
                             if !clips.is_empty() {

@@ -69,7 +69,7 @@ pub fn font_data(spec: &str) -> Result<&'static [u8], String> {
         return Ok(d);
     }
     let p = std::path::Path::new(spec);
-    let data: Vec<u8> = if p.is_file() {
+    let data: Vec<u8> = if !crate::sandbox::on() && p.is_file() {
         std::fs::read(p).map_err(|e| format!("cannot read font {spec}: {e}"))?
     } else {
         let want = norm(spec);

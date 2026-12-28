@@ -44,6 +44,12 @@ jobs:
           target/release/flick examples/bench.js --draft --no-sheet -o bench.mp4
           test -s bench.mp4
 
+      - name: Test the MCP server
+        if: runner.os == 'Linux'
+        run: |
+          python3 -m venv /tmp/venv && /tmp/venv/bin/pip install -q -r server/requirements.txt
+          /tmp/venv/bin/python server/test_server.py
+
   # Runs the real one-line installers against the latest published release.
   installers:
     name: install (${{ matrix.os }})

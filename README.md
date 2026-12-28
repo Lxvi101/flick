@@ -56,7 +56,7 @@ cargo install --git https://github.com/Lxvi101/flick
 The installer downloads a single prebuilt binary and puts it on your PATH. If Claude Code is installed, it also adds the flick skill. At the end it runs `flick doctor`, which checks the two runtime tools and tells you how to install whichever is missing:
 
 - **[ffmpeg](https://ffmpeg.org/download.html)** encodes the video. Storyboards, still frames and `check` work without it.
-- **[uv](https://docs.astral.sh/uv/)** provides narration: flick uses it to fetch `pocket-tts` on first use. If you'd rather not install uv, `pip install pocket-tts` also works, or render silent videos with `--no-tts`.
+- **[uv](https://docs.astral.sh/uv/)** provides narration: flick uses it to fetch `pocket-tts` on first use. If you'd rather not install uv, `pip install pocket-tts "tokenizers<1"` also works, or render silent videos with `--no-tts`.
 
 The first narrated render downloads the Pocket TTS model (about 280 MB, one time).
 
@@ -122,7 +122,11 @@ The default voice is **`peter_yearsley`**, a warm, clearly articulated narrator.
 
 Speech comes from the official [`pocket-tts`](https://github.com/kyutai-labs/pocket-tts) package ([model card](https://huggingface.co/kyutai/pocket-tts)). It runs on the CPU. New sentences add roughly 10 s to a render (model load plus synthesis); cached sentences add nothing. `check` and `sheet` never synthesize, so the edit loop stays fast.
 
-Environment variables: `FLICK_CACHE` (cache directory), `FLICK_TTS_CMD` (custom TTS worker command), `FLICK_TTS_WORKERS`, `FLICK_TTS_LANGUAGE`.
+Environment variables: `FLICK_CACHE` (cache directory), `FLICK_TTS_CMD` (custom TTS worker command), `FLICK_TTS_WORKERS`, `FLICK_TTS_LANGUAGE`, `FLICK_SANDBOX=1` (for scenes you did not write: they can only read files next to the scene).
+
+## Use it from ChatGPT
+
+[`server/`](server) is a self-hosted MCP server that adds flick to ChatGPT (or Claude): it previews scenes, renders them one at a time from a queue, and plays the video in the chat. Setup is in [`server/README.md`](server/README.md).
 
 ## Repository layout
 
@@ -135,6 +139,7 @@ src/encode.rs        parallel frames → YUV → ffmpeg; PNG stills and storyboa
 src/tts.rs, audio.rs Pocket TTS workers, speech normalization + mixing
 assets/              Inter + JetBrains Mono (OFL), bundled MathJax, TTS worker script
 skill/SKILL.md       the agent skill (`flick skill`)
+server/              MCP server for ChatGPT, with a render queue and player
 docs/media/cover.js  the cover image above, made with flick
 ```
 

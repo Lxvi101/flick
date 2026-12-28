@@ -149,6 +149,9 @@ pub fn render_video(
     let n = (frames.end - frames.start).max(0) as usize;
     let mut k = frames.start;
     let mut send_err = false;
+    // machine-readable progress for programs that run flick (see server/)
+    let progress = std::env::var_os("FLICK_PROGRESS").is_some();
+    let mut percent = 0;
     while k < frames.end && !send_err {
         let kend = (k + batch as i64).min(frames.end);
         let mut runs: Vec<(i64, usize, Vec<u8>)> = Vec::with_capacity(batch);
@@ -177,6 +180,11 @@ pub fn render_video(
             }
         }
         k = kend;
+        let now = 100 * (k - frames.start) / (n as i64).max(1);
+        if progress && now > percent {
+            percent = now;
+            eprintln!("  frames: {percent}%");
+        }
     }
     drop(tx);
     let wres = writer.join().unwrap_or(Ok(()));

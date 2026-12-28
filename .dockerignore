@@ -1,0 +1,10 @@
+*
+!Cargo.toml
+!Cargo.lock
+!src
+!assets
+!docs/API.md
+!examples/hello.js
+!skill/SKILL.md
+!server
+server/__pycache__
